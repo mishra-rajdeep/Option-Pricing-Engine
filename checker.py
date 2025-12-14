@@ -1,0 +1,40 @@
+import math 
+import numpy as np
+from scipy.stats import norm
+import pandas as pd
+import matplotlib.pyplot as plt
+
+S = 100
+K = 100
+T = 1
+r = 0.05
+sigma= 0.2
+
+def black_scholes_option_price(S, K, T, r, sigma):
+    d1 = (math.log(S/K) + (r + sigma**2/2)*T) / (sigma * math.sqrt(T))
+    d2 = d1 - sigma * math.sqrt(T)
+    call_price = S * norm.cdf(d1) - K * math.exp(-r*T) * norm.cdf(d2)
+    put_price = K * math.exp(-r*T) * norm.cdf(-d2) - S * norm.cdf(-d1)
+    return call_price
+
+true_price = (black_scholes_option_price(S, K, T, r, sigma))
+true_price = float(f"{true_price:.6g}")
+print(true_price)
+
+df = pd.read_csv("data.txt", sep=r'\s+', header=None, engine='python')
+df.columns = ['Num_Simulations', 'Estimate']
+df['Abs_Error'] = abs(df['Estimate'] - true_price)
+
+
+plt.figure(figsize=(10, 6))
+plt.scatter(df['Num_Simulations'], df['Abs_Error'], color='red', label='Monte Carlo Absolute Error', zorder=5)
+plt.xscale('log') 
+plt.yscale('log')
+plt.xlabel('Number of Simulations ($N$)')
+plt.ylabel(r'Absolute Error $|\hat{C} - C_{BS}|$ (Log Scale)')
+plt.title('Monte Carlo Absolute Error Convergence')
+plt.grid(True, which="both", ls="--", alpha=0.6)
+plt.legend()
+
+plt.tight_layout()
+plt.show()
