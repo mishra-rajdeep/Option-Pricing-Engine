@@ -6,10 +6,13 @@ CPPFLAGS=-O3
 SRCS = $(wildcard *.cu)
 PROGS = $(patsubst %.cu,%,$(SRCS))
 
-%: %.cu
-	$(NVCC) $(NVCCFLAGS) -o $@ $<
+main: main.o engine.o
+	$(NVCC) $(NVCCFLAGS) -o $@ $^
+
 %: %.cpp
 	g++ $(CPPFLAGS) -o $@ $<
 
+%.o: %.cu
+	$(NVCC) $(NVCCFLAGS) -c $< -o $@
 clean: 
-	rm $(PROGS)
+	rm -f *.o

@@ -22,19 +22,28 @@ true_price = float(f"{true_price:.6g}")
 print(true_price)
 
 df = pd.read_csv("data.txt", sep=r'\s+', header=None, engine='python')
-df.columns = ['Num_Simulations', 'Estimate']
-df['Abs_Error'] = abs(df['Estimate'] - true_price)
+df.columns = ['Num_Simulations', 'Estimate_Naive', 'Estimate_antithetic']
+df['Abs_Error_Naive'] = abs(df['Estimate_Naive'] - true_price)
+df['Abs_Error_antithetic'] = abs(df['Estimate_antithetic'] - true_price)
 
+WINDOW_SIZE = 10 
+df['Smoothed_Error_Naive'] = df['Abs_Error_Naive'].rolling(window=WINDOW_SIZE, min_periods=1).mean()
+df['Smoothed_Error_Antithetic'] = df['Abs_Error_antithetic'].rolling(window=WINDOW_SIZE, min_periods=1).mean()
 
 plt.figure(figsize=(10, 6))
-plt.scatter(df['Num_Simulations'], df['Abs_Error'], color='red', label='Monte Carlo Absolute Error', zorder=5)
+plt.scatter(df['Num_Simulations'], df['Abs_Error_Naive'], color='blue', label='Naive', zorder=5)
+plt.scatter(df['Num_Simulations'], df['Abs_Error_antithetic'], color='green', label='Antithetic', zorder=5)
+plt.plot(df['Num_Simulations'], df['Smoothed_Error_Naive'], color='red', label='Naive (Smoothed)', zorder=4)
+plt.plot(df['Num_Simulations'], df['Smoothed_Error_Antithetic'], color='purple', label='Antithetic (Smoothed)', zorder=4)
 plt.xscale('log') 
 plt.yscale('log')
 plt.xlabel('Number of Simulations ($N$)')
-plt.ylabel(r'Absolute Error $|\hat{C} - C_{BS}|$ (Log Scale)')
+plt.ylabel(r'Absolute Error')
 plt.title('Monte Carlo Absolute Error Convergence')
 plt.grid(True, which="both", ls="--", alpha=0.6)
 plt.legend()
 
 plt.tight_layout()
-plt.show()
+# plt.show()
+
+plt.savefig("naive_vs_antithetic.png")
