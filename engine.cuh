@@ -1,5 +1,10 @@
 #include "helpers.cuh"
 
+struct Stock{
+    float price, strike, time, risk_free_rate, volatility;
+    Stock(float price, float strike, float time, float risk_free_rate, float volatility) : price(price), strike(strike), time(time), risk_free_rate(risk_free_rate), volatility(volatility) {}
+};
+
 class Engine
 {
     private:
@@ -11,8 +16,12 @@ class Engine
     int max_threads() { return N_MAX; }
     Engine();
     ~Engine();
-    float european_call_nodivd_naive(int num_threads, float stock_price, float strike, float time, float risk_free_rate, float volatility);
-    float european_call_nodivd_antithetic(int num_threads, float stock_price, float strike, float time, float risk_free_rate, float volatility);
-    float european_call_nodivd_sobol(int num_threads, float stock_price, float strike, float time, float risk_free_rate, float volatility);
+    float european_call_naive(int num_threads, Stock stock);
+    float european_put_naive(int num_threads, Stock stock);
+    float european_call_antithetic(int num_threads, Stock stock);
+    float european_put_antithetic(int num_threads, Stock stock);
+    float european_call_sobol(int num_threads, Stock stock);
 
+    float asian_call(int num_threads, Stock stock);
+    float asian_put(int num_threads, Stock stock);
 };

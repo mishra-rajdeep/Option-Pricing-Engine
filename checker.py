@@ -17,6 +17,21 @@ def black_scholes_option_price(S, K, T, r, sigma):
     put_price = K * math.exp(-r*T) * norm.cdf(-d2) - S * norm.cdf(-d1)
     return call_price
 
+def asian_call_mc(S0=100.0,K=100.0,T=1.0,r=0.05,sigma=0.2,n_steps=252,n_paths=5_000_00):
+    dt = T / n_steps
+    Z = np.random.randn(n_paths, n_steps)
+    drift = (r - 0.5 * sigma**2) * dt
+    diffusion = sigma * np.sqrt(dt) * Z
+    log_returns = drift + diffusion
+    log_S = np.cumsum(log_returns, axis=1)
+    S_paths = S0 * np.exp(log_S)
+    A = np.mean(S_paths, axis=1)
+    payoff = np.maximum(A - K, 0.0)
+    price = np.exp(-r * T) * np.mean(payoff)
+    stderr = np.exp(-r * T) * np.std(payoff) / np.sqrt(n_paths)
+    return price, stderr
+
+asian_call_price = print(asian_call_mc())
 true_price = (black_scholes_option_price(S, K, T, r, sigma))
 true_price = float(f"{true_price:.6g}")
 print(true_price)
@@ -46,4 +61,4 @@ plt.legend()
 plt.tight_layout()
 # plt.show()
 
-plt.savefig("naive_vs_antithetic.png")
+# plt.savefig("naive_vs_antithetic.png")
