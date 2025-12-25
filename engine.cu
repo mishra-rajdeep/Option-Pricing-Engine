@@ -114,6 +114,46 @@ __global__ void european_put_kernel_antithetic(double * d_payoff, curandStatePhi
     }
 }
 
+__global__ void digital_call_kernel(double * d_payoff, curandStatePhilox4_32_10_t * rnd_state, int N_simulations, int workers, float stock_price_exp_drift, float strike, float diffusion) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    double payoff = 0.0;
+    if (idx < N_simulations) {
+        curandStatePhilox4_32_10_t local_state = rnd_state[idx];
+        #pragma unroll
+        for (int i = 0; i < workers/2; i++) {
+            float Z = curand_normal(&local_state);
+            float f = __expf(diffusion*Z);
+            payoff += (stock_price_exp_drift*f > strike);
+            payoff += (stock_price_exp_drift/f > strike);
+        }
+        rnd_state[idx] = local_state;
+    }
+    double block_total = block_sum(payoff);
+    if (threadIdx.x == 0) {
+        atomicAdd(d_payoff, block_total);
+    }
+}
+
+__global__ void digital_put_kernel(double * d_payoff, curandStatePhilox4_32_10_t * rnd_state, int N_simulations, int workers, float stock_price_exp_drift, float strike, float diffusion) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    double payoff = 0.0;
+    if (idx < N_simulations) {
+        curandStatePhilox4_32_10_t local_state = rnd_state[idx];
+        #pragma unroll
+        for (int i = 0; i < workers/2; i++) {
+            float Z = curand_normal(&local_state);
+            float f = __expf(diffusion*Z);
+            payoff += (stock_price_exp_drift*f < strike);
+            payoff += (stock_price_exp_drift/f < strike);
+        }
+        rnd_state[idx] = local_state;
+    }
+    double block_total = block_sum(payoff);
+    if (threadIdx.x == 0) {
+        atomicAdd(d_payoff, block_total);
+    }
+}
+
 __global__ void european_call_kernel_sobol(double * d_payoff, curandStateSobol32_t * rnd_state, int N_simulations, int workers, float stock_price_exp_drift, float strike, float diffusion) {
     int idx = threadIdx.x + blockIdx.x * blockDim.x;
     double payoff = 0.0;
@@ -194,6 +234,131 @@ __global__ void asian_put_kernel(double * d_payoff, curandStatePhilox4_32_10_t *
     }
 }
 
+__global__ void barrier_call_kernel(double * d_payoff, curandStatePhilox4_32_10_t * rnd_state, int N_simulations, int workers, int time_steps, float stock_price, float drift_step, float strike, float diffusion, float barrier) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    double payoff = 0.0;
+    if (idx < N_simulations) {
+        curandStatePhilox4_32_10_t local_state = rnd_state[idx];
+        #pragma unroll
+        for (int i = 0; i < workers/2; i++) {
+            float S_path1 = stock_price;
+            float S_path2 = stock_price;
+            bool alive1 = true, alive2 = true;
+            for (int j = 0; j < time_steps; j++) {
+                float Z = curand_normal(&local_state);
+                float f = __expf(diffusion*Z);
+                S_path1 *= f*drift_step;
+                S_path2 *= drift_step/f;
+                if (S_path1 > barrier) {
+                    alive1 = false;
+                }
+                if (S_path2 > barrier) {
+                    alive2 = false;
+                }
+            }
+            if (alive1) payoff += fmaxf((S_path1 - strike), 0.0f);
+            if (alive2) payoff += fmaxf((S_path2 - strike), 0.0f);
+        }
+        rnd_state[idx] = local_state;
+    }
+    double block_total = block_sum(payoff);
+    if (threadIdx.x == 0) {
+        atomicAdd(d_payoff, block_total);
+    }
+}
+
+__global__ void barrier_put_kernel(double * d_payoff, curandStatePhilox4_32_10_t * rnd_state, int N_simulations, int workers, int time_steps, float stock_price, float drift_step, float strike, float diffusion, float barrier) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    double payoff = 0.0;
+    if (idx < N_simulations) {
+        curandStatePhilox4_32_10_t local_state = rnd_state[idx];
+        #pragma unroll
+        for (int i = 0; i < workers/2; i++) {
+            float S_path1 = stock_price;
+            float S_path2 = stock_price;
+            bool alive1 = true, alive2 = true;
+            for (int j = 0; j < time_steps; j++) {
+                float Z = curand_normal(&local_state);
+                float f = __expf(diffusion*Z);
+                S_path1 *= f*drift_step;
+                S_path2 *= drift_step/f;
+                if (S_path1 < barrier) {
+                    alive1 = false;
+                }
+                if (S_path2 < barrier) {
+                    alive2 = false;
+                }
+            }
+            if (alive1) payoff += fmaxf((strike - S_path1), 0.0f);
+            if (alive2) payoff += fmaxf((strike - S_path2), 0.0f);
+        }
+        rnd_state[idx] = local_state;
+    }
+    double block_total = block_sum(payoff);
+    if (threadIdx.x == 0) {
+        atomicAdd(d_payoff, block_total);
+    }
+}
+
+__global__ void lookback_call_kernel(double * d_payoff, curandStatePhilox4_32_10_t * rnd_state, int N_simulations, int workers, int time_steps, float stock_price, float drift_step, float strike, float diffusion) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    double payoff = 0.0;
+    if (idx < N_simulations) {
+        curandStatePhilox4_32_10_t local_state = rnd_state[idx];
+        #pragma unroll
+        for (int i = 0; i < workers/2; i++) {
+            float S_path1 = stock_price;
+            float S_path2 = stock_price;
+            float min1 = stock_price, min2 = stock_price;
+            for (int j = 0; j < time_steps; j++) {
+                float Z = curand_normal(&local_state);
+                float f = __expf(diffusion*Z);
+                S_path1 *= f*drift_step;
+                S_path2 *= drift_step/f;
+                min1 = fminf(min1, S_path1);
+                min2 = fminf(min2, S_path2);
+            }
+            payoff += fmaxf((strike - min1), 0.0f);
+            payoff += fmaxf((strike - min2), 0.0f); 
+        }
+        rnd_state[idx] = local_state;
+    }
+    double block_total = block_sum(payoff);
+    if (threadIdx.x == 0) {
+        atomicAdd(d_payoff, block_total);
+    }
+}
+
+__global__ void lookback_put_kernel(double * d_payoff, curandStatePhilox4_32_10_t * rnd_state, int N_simulations, int workers, int time_steps, float stock_price, float drift_step, float strike, float diffusion) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    double payoff = 0.0;
+    if (idx < N_simulations) {
+        curandStatePhilox4_32_10_t local_state = rnd_state[idx];
+        #pragma unroll
+        for (int i = 0; i < workers/2; i++) {
+            float S_path1 = stock_price;
+            float S_path2 = stock_price;
+            float max1 = stock_price, max2 = stock_price;
+            for (int j = 0; j < time_steps; j++) {
+                float Z = curand_normal(&local_state);
+                float f = __expf(diffusion*Z);
+                S_path1 *= f*drift_step;
+                S_path2 *= drift_step/f;
+                max1 = fmaxf(max1, S_path1);
+                max2 = fmaxf(max2, S_path2);
+            }
+            payoff += fmaxf((max1 - strike), 0.0f);
+            payoff += fmaxf((max2 - strike), 0.0f); 
+        }
+        rnd_state[idx] = local_state;
+    }
+    double block_total = block_sum(payoff);
+    if (threadIdx.x == 0) {
+        atomicAdd(d_payoff, block_total);
+    }
+}
+
+
 //////////// host functions ////////////
 Engine::Engine(){
     CUDA_CHECK(cudaMalloc(&d_rnd_state, (N_MAX+BLOCK_SIZE) * sizeof(curandStatePhilox4_32_10_t)));
@@ -202,6 +367,9 @@ Engine::Engine(){
     // setup_sobol<<<1, 1>>>(d_sobol_state);
     // !TODO: fix sobol
     CUDA_CHECK(cudaMalloc(&d_arr, (N_MAX+BLOCK_SIZE) * sizeof(double)));
+    CUDA_CHECK(cudaMalloc(&d_arr2, 1 * sizeof(double)));
+    CUDA_CHECK(cudaMalloc(&d_arr3, 1 * sizeof(double)));
+    CUDA_CHECK(cudaMalloc(&d_arr4, 1 * sizeof(double)));
 };
 
 Engine::~Engine(){
@@ -319,6 +487,102 @@ float Engine::asian_put(int num_threads, Stock stock){
     float diffusion = volatility * sqrt(time_step);
     CUDA_CHECK(cudaMemset(d_arr, 0, sizeof(double)));
     asian_put_kernel<<<(N_simulations + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(d_arr, d_rnd_state, N_simulations, workers_per_thread, (int)(time / time_step), stock_price, drift_step, strike, diffusion);
+    CUDA_CHECK(cudaDeviceSynchronize());
+    double sum;
+    CUDA_CHECK(cudaMemcpy(&sum, d_arr, sizeof(double), cudaMemcpyDeviceToHost));
+    double mean = sum / (N_simulations * workers_per_thread);
+    return mean * exp(-risk_free_rate * time);
+}
+
+float Engine::digital_call(int num_threads, Stock stock){
+    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
+    int workers_per_thread = 200; // !! Must be div by 2
+    int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
+    float drift = (risk_free_rate - 0.5 * volatility * volatility) * time;
+    float diffusion = volatility * sqrt(time);
+    float stock_price_exp_drift = stock_price * exp(drift);
+    CUDA_CHECK(cudaMemset(d_arr, 0, sizeof(double)));
+    digital_call_kernel<<<(N_simulations + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(d_arr, d_rnd_state, N_simulations, workers_per_thread, stock_price_exp_drift, strike, diffusion);
+    CUDA_CHECK(cudaDeviceSynchronize());
+    double sum;
+    CUDA_CHECK(cudaMemcpy(&sum, d_arr, sizeof(double), cudaMemcpyDeviceToHost));
+    double mean = sum / (N_simulations * workers_per_thread);
+    return mean * exp(-risk_free_rate * time);
+}
+
+float Engine::digital_put(int num_threads, Stock stock){
+    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
+    int workers_per_thread = 200; // !! Must be div by 2
+    int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
+    float drift = (risk_free_rate - 0.5 * volatility * volatility) * time;
+    float diffusion = volatility * sqrt(time);
+    float stock_price_exp_drift = stock_price * exp(drift);
+    CUDA_CHECK(cudaMemset(d_arr, 0, sizeof(double)));
+    digital_put_kernel<<<(N_simulations + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(d_arr, d_rnd_state, N_simulations, workers_per_thread, stock_price_exp_drift, strike, diffusion);
+    CUDA_CHECK(cudaDeviceSynchronize());
+    double sum;
+    CUDA_CHECK(cudaMemcpy(&sum, d_arr, sizeof(double), cudaMemcpyDeviceToHost));
+    double mean = sum / (N_simulations * workers_per_thread);
+    return mean * exp(-risk_free_rate * time);
+}
+
+float Engine::barrier_call(int num_threads, float barrier, Stock stock){
+    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
+    int workers_per_thread = 200; // !! Must be div by 2
+    int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
+    float time_step = time / 252;
+    float drift_step = exp((risk_free_rate - 0.5 * volatility * volatility) * time_step);
+    float diffusion = volatility * sqrt(time_step);
+    CUDA_CHECK(cudaMemset(d_arr, 0, sizeof(double)));
+    barrier_call_kernel<<<(N_simulations + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(d_arr, d_rnd_state, N_simulations, workers_per_thread, (int)(time / time_step), stock_price, drift_step, strike, diffusion, barrier);
+    CUDA_CHECK(cudaDeviceSynchronize());
+    double sum;
+    CUDA_CHECK(cudaMemcpy(&sum, d_arr, sizeof(double), cudaMemcpyDeviceToHost));
+    double mean = sum / (N_simulations * workers_per_thread);
+    return mean * exp(-risk_free_rate * time);
+}
+
+float Engine::barrier_put(int num_threads, float barrier, Stock stock){
+    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
+    int workers_per_thread = 200; // !! Must be div by 2
+    int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
+    float time_step = time / 252;
+    float drift_step = exp((risk_free_rate - 0.5 * volatility * volatility) * time_step);
+    float diffusion = volatility * sqrt(time_step);
+    CUDA_CHECK(cudaMemset(d_arr, 0, sizeof(double)));
+    barrier_put_kernel<<<(N_simulations + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(d_arr, d_rnd_state, N_simulations, workers_per_thread, (int)(time / time_step), stock_price, drift_step, strike, diffusion, barrier);
+    CUDA_CHECK(cudaDeviceSynchronize());
+    double sum;
+    CUDA_CHECK(cudaMemcpy(&sum, d_arr, sizeof(double), cudaMemcpyDeviceToHost));
+    double mean = sum / (N_simulations * workers_per_thread);
+    return mean * exp(-risk_free_rate * time);
+}
+
+float Engine::lookback_call(int num_threads, Stock stock){
+    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
+    int workers_per_thread = 200; // !! Must be div by 2
+    int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
+    float time_step = time / 252;
+    float drift_step = exp((risk_free_rate - 0.5 * volatility * volatility) * time_step);
+    float diffusion = volatility * sqrt(time_step);
+    CUDA_CHECK(cudaMemset(d_arr, 0, sizeof(double)));
+    lookback_call_kernel<<<(N_simulations + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(d_arr, d_rnd_state, N_simulations, workers_per_thread, (int)(time / time_step), stock_price, drift_step, strike, diffusion);
+    CUDA_CHECK(cudaDeviceSynchronize());
+    double sum;
+    CUDA_CHECK(cudaMemcpy(&sum, d_arr, sizeof(double), cudaMemcpyDeviceToHost));
+    double mean = sum / (N_simulations * workers_per_thread);
+    return mean * exp(-risk_free_rate * time);
+}
+
+float Engine::lookback_put(int num_threads, Stock stock){
+    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
+    int workers_per_thread = 200; // !! Must be div by 2
+    int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
+    float time_step = time / 252;
+    float drift_step = exp((risk_free_rate - 0.5 * volatility * volatility) * time_step);
+    float diffusion = volatility * sqrt(time_step);
+    CUDA_CHECK(cudaMemset(d_arr, 0, sizeof(double)));
+    lookback_put_kernel<<<(N_simulations + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(d_arr, d_rnd_state, N_simulations, workers_per_thread, (int)(time / time_step), stock_price, drift_step, strike, diffusion);
     CUDA_CHECK(cudaDeviceSynchronize());
     double sum;
     CUDA_CHECK(cudaMemcpy(&sum, d_arr, sizeof(double), cudaMemcpyDeviceToHost));
