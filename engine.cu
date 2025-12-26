@@ -377,7 +377,7 @@ Engine::~Engine(){
     CUDA_CHECK(cudaFree(d_arr));
 }
 
-float Engine::european_call_naive(int num_threads, Stock stock)
+float Engine::european_call_naive(int num_threads, Option stock)
 {
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
@@ -394,7 +394,7 @@ float Engine::european_call_naive(int num_threads, Stock stock)
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::european_put_naive(int num_threads, Stock stock)
+float Engine::european_put_naive(int num_threads, Option stock)
 {
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
@@ -411,7 +411,7 @@ float Engine::european_put_naive(int num_threads, Stock stock)
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::european_call_antithetic(int num_threads, Stock stock)
+float Engine::european_call_antithetic(int num_threads, Option stock)
 {
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
@@ -428,7 +428,7 @@ float Engine::european_call_antithetic(int num_threads, Stock stock)
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::european_put_antithetic(int num_threads, Stock stock){
+float Engine::european_put_antithetic(int num_threads, Option stock){
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
     int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
@@ -444,7 +444,7 @@ float Engine::european_put_antithetic(int num_threads, Stock stock){
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::european_call_sobol(int num_threads, Stock stock)
+float Engine::european_call_sobol(int num_threads, Option stock)
 {
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
@@ -461,7 +461,7 @@ float Engine::european_call_sobol(int num_threads, Stock stock)
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::asian_call(int num_threads, Stock stock)
+float Engine::asian_call(int num_threads, Option stock)
 {
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
@@ -478,7 +478,7 @@ float Engine::asian_call(int num_threads, Stock stock)
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::asian_put(int num_threads, Stock stock){
+float Engine::asian_put(int num_threads, Option stock){
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
     int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
@@ -494,7 +494,7 @@ float Engine::asian_put(int num_threads, Stock stock){
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::digital_call(int num_threads, Stock stock){
+float Engine::digital_call(int num_threads, Option stock){
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
     int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
@@ -510,7 +510,7 @@ float Engine::digital_call(int num_threads, Stock stock){
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::digital_put(int num_threads, Stock stock){
+float Engine::digital_put(int num_threads, Option stock){
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
     int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
@@ -526,8 +526,8 @@ float Engine::digital_put(int num_threads, Stock stock){
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::barrier_call(int num_threads, float barrier, Stock stock){
-    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
+float Engine::barrier_call(int num_threads, Option stock){
+    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility, barrier = stock.barrier;
     int workers_per_thread = 200; // !! Must be div by 2
     int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
     float time_step = time / 252;
@@ -542,8 +542,8 @@ float Engine::barrier_call(int num_threads, float barrier, Stock stock){
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::barrier_put(int num_threads, float barrier, Stock stock){
-    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
+float Engine::barrier_put(int num_threads, Option stock){
+    float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility, barrier = stock.barrier;
     int workers_per_thread = 200; // !! Must be div by 2
     int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
     float time_step = time / 252;
@@ -558,7 +558,7 @@ float Engine::barrier_put(int num_threads, float barrier, Stock stock){
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::lookback_call(int num_threads, Stock stock){
+float Engine::lookback_call(int num_threads, Option stock){
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
     int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
@@ -574,7 +574,7 @@ float Engine::lookback_call(int num_threads, Stock stock){
     return mean * exp(-risk_free_rate * time);
 }
 
-float Engine::lookback_put(int num_threads, Stock stock){
+float Engine::lookback_put(int num_threads, Option stock){
     float stock_price = stock.price, strike = stock.strike, time = stock.time, risk_free_rate = stock.risk_free_rate, volatility = stock.volatility;
     int workers_per_thread = 200; // !! Must be div by 2
     int N_simulations = (num_threads + workers_per_thread - 1) / workers_per_thread;
@@ -588,4 +588,47 @@ float Engine::lookback_put(int num_threads, Stock stock){
     CUDA_CHECK(cudaMemcpy(&sum, d_arr, sizeof(double), cudaMemcpyDeviceToHost));
     double mean = sum / (N_simulations * workers_per_thread);
     return mean * exp(-risk_free_rate * time);
+}
+
+float Engine::get_delta(int num_threads, Option stock, EnginePricer pricer){
+    float h = stock.price * 0.01;
+    Option stock_up = stock;
+    stock_up.price += h;
+    Option stock_down = stock;
+    stock_down.price -= h;
+    float delta = ((this->*pricer)(num_threads, stock_up) - (this->*pricer)(num_threads, stock_down)) / (2 * h);
+    return delta;
+}
+
+float Engine::get_gamma(int num_threads, Option stock, EnginePricer pricer){
+    float h = stock.price * 0.01;
+    Option stock_up = stock;
+    stock_up.price += h;
+    Option stock_down = stock;
+    stock_down.price -= h;
+    float gamma = ((this->*pricer)(num_threads, stock_up) - 2 * (this->*pricer)(num_threads, stock) + (this->*pricer)(num_threads, stock_down)) / (h * h);
+    return gamma;
+}
+
+float Engine::get_vega(int num_threads, Option stock, EnginePricer pricer){
+    float h = stock.volatility * 0.01;
+    Option stock_up = stock;
+    stock_up.volatility += h;
+    Option stock_down = stock;
+    stock_down.volatility -= h;
+    float vega = ((this->*pricer)(num_threads, stock_up) - (this->*pricer)(num_threads, stock_down)) / (2 * h);
+    return vega;
+}
+
+OptionGreeks Engine::get_greeks(int num_threads, Option stock, EnginePricer pricer){
+    float h = stock.price * 0.01;
+    Option stock_up = stock;
+    stock_up.price += h;
+    Option stock_down = stock;
+    stock_down.price -= h;
+    float option_up = (this->*pricer)(num_threads, stock_up), option_down = (this->*pricer)(num_threads, stock_down);
+    float gamma = (option_up - 2 * (this->*pricer)(num_threads, stock) + option_down) / (h * h);
+    float delta = (option_up - option_down) / (2 * h);
+    float vega = get_vega(num_threads, stock, pricer);
+    return OptionGreeks(delta, gamma, vega);
 }

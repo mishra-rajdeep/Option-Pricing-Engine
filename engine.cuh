@@ -1,14 +1,19 @@
 #include "helpers.cuh"
 
-struct Stock{
+struct Option{
     float price, strike, time, risk_free_rate, volatility;
-    Stock(float price, float strike, float time, float risk_free_rate, float volatility) : price(price), strike(strike), time(time), risk_free_rate(risk_free_rate), volatility(volatility) {}
+    float barrier; 
+    Option(float price, float strike, float time, float risk_free_rate, float volatility) : price(price), strike(strike), time(time), risk_free_rate(risk_free_rate), volatility(volatility) {}
+    Option(float price, float strike, float time, float risk_free_rate, float volatility, float barrier) : price(price), strike(strike), time(time), risk_free_rate(risk_free_rate), volatility(volatility), barrier(barrier) {}
 };
 
 struct OptionGreeks{
     float delta, gamma, vega;
     OptionGreeks(float delta, float gamma, float vega) : delta(delta), gamma(gamma), vega(vega) {}
 };
+
+class Engine;
+typedef float (Engine::*EnginePricer)(int, Option);
 
 class Engine
 {
@@ -21,21 +26,28 @@ class Engine
     int max_threads() { return N_MAX; }
     Engine();
     ~Engine();
-    float european_call_naive(int num_threads, Stock stock);
-    float european_put_naive(int num_threads, Stock stock);
-    float european_call_antithetic(int num_threads, Stock stock);
-    float european_put_antithetic(int num_threads, Stock stock);
-    float european_call_sobol(int num_threads, Stock stock);
+    
+    float european_call_naive(int num_threads, Option option);
+    float european_put_naive(int num_threads, Option option);
+    float european_call_antithetic(int num_threads, Option option);
+    float european_put_antithetic(int num_threads, Option option);
+    float european_call_sobol(int num_threads, Option option);
 
-    float asian_call(int num_threads, Stock stock);
-    float asian_put(int num_threads, Stock stock);
+    float asian_call(int num_threads, Option option);
+    float asian_put(int num_threads, Option option);
 
-    float digital_call(int num_threads, Stock stock);
-    float digital_put(int num_threads, Stock stock);
+    float digital_call(int num_threads, Option option);
+    float digital_put(int num_threads, Option option);
 
-    float barrier_call(int num_threads, float barrier, Stock stock);
-    float barrier_put(int num_threads, float barrier, Stock stock);
+    float barrier_call(int num_threads, Option option);
+    float barrier_put(int num_threads, Option option);
 
-    float lookback_call(int num_threads, Stock stock);
-    float lookback_put(int num_threads, Stock stock);
+    float lookback_call(int num_threads, Option option);
+    float lookback_put(int num_threads, Option option);
+
+    //TODO: launch kernels async ( but requires special functions for each option type)  
+    float get_delta(int num_threads, Option option, EnginePricer pricer);
+    float get_gamma(int num_threads, Option option, EnginePricer pricer);
+    float get_vega(int num_threads, Option option, EnginePricer pricer);
+    OptionGreeks get_greeks(int num_threads, Option option, EnginePricer pricer);
 };
