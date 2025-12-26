@@ -1,18 +1,26 @@
 NVCC=nvcc
-NVCCFLAGS=-O3 -m64 -gencode arch=compute_89,code=sm_89
+NVCCFLAGS=-O3 -m64 -Iinclude -gencode arch=compute_89,code=sm_89
 
-CPPFLAGS=-O3
+SRC_DIR = src
+INC_DIR = include
+OBJ_DIR = obj
 
-SRCS = $(wildcard *.cu)
-PROGS = $(patsubst %.cu,%,$(SRCS))
+SRCS = $(wildcard $(SRC_DIR)/*.cu)
+OBJS = $(patsubst $(SRC_DIR)/%.cu, $(OBJ_DIR)/%.o, $(SRCS))
+TARGET = engine
 
-main: main.o engine.o
+all: $(OBJ_DIR) $(TARGET)
+
+$(TARGET): $(OBJS)
 	$(NVCC) $(NVCCFLAGS) -o $@ $^
 
-%: %.cpp
-	g++ $(CPPFLAGS) -o $@ $<
-
-%.o: %.cu
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cu
 	$(NVCC) $(NVCCFLAGS) -c $< -o $@
-clean: 
-	rm -f *.o
+
+$(OBJ_DIR):
+	mkdir -p $(OBJ_DIR)
+
+clean:
+	rm -rf $(OBJ_DIR) $(TARGET)
+
+.PHONY: all clean
