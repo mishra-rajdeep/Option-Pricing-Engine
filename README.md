@@ -68,7 +68,7 @@ Variance reduction is critical for Monte Carlo efficiency. By utilizing antithet
 
 ![Convergence Plot](naive_vs_antithetic.png)
 
-The plot above illustrates the RMSE (Root Mean Square Error) convergence. The Antithetic method typically achieves a significantly lower error margin than the Naive method for the same number of path simulations, resulting in faster "time-to-confidence" for pricing.
+The plot above illustrates the absolute error convergence. The Antithetic method typically achieves a significantly lower error margin than the Naive method for the same number of path simulations, resulting in faster "time-to-confidence" for pricing.
 
 ---
 
